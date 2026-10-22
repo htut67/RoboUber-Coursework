@@ -161,7 +161,7 @@ fareRect = pygame.Rect(round(3*meshSize[0]/8),
 for run in range(numDays):
 
    # create a dict of things we want to record
-   outputValues = {'time': [], 'fares': {}, 'taxis': {}}
+   outputValues = {'time': [], 'fares': {}, 'taxis': {}, 'on_duty_count': {}}
 
    outputLock = threading.Lock() # BUGFIX 21 October 2025 protect outputValues dict
 

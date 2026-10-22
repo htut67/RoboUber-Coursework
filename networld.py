@@ -636,6 +636,16 @@ class NetWorld:
              outlock = threading.Lock()
           ticksRun = 0
           while (ticks == 0 or ticksRun < ticks) and (self.runTime == 0 or self._time < self.runTime):
+                # A count of how many taxis are on duty
+                on_duty_count = 0
+                for taxi in self._taxis:
+                   if taxi.onDuty:
+                      on_duty_count += 1
+                # Stores the count for the current simulation time
+                outlock.acquire()
+                if 'on_duty_count' in outputs:
+                   outputs['on_duty_count'][self._time] = on_duty_count
+                outlock.release()
                 print("Current time in the simulation world: {0}".format(self._time))
                 outlock.acquire()
                 if 'time' in outputs:
