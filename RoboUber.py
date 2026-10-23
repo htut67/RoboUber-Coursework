@@ -10,6 +10,8 @@ import copy
 import networld
 import taxi
 import dispatcher
+#file format
+import csv
 # the main parameters are in an editable file
 from ruparams import *
 
@@ -69,7 +71,13 @@ def runRoboUber(worldX,worldY,runTime,stop,junctions=None,streets=None,interpola
             svcArea.runWorld(ticks=1, outputs=outputValues, outlock=oLock)
             if threadTime != svcArea.simTime:
                threadTime += 1
-            time.sleep(1)        # change this value to speed up the simulation. Smaller times = faster runs
+            time.sleep(0.01)   # change this value to speed up the simulation. Smaller times = faster runs
+   print("\nEnd of Day Financial Summary:")
+   taxi_num = 1      
+   for currentTaxi in taxis:
+      print("Taxi", taxi_num, "final account: ", currentTaxi._account)
+      taxi_num += 1
+   print("Dispatcher revenue:", dispatcher0._revenue)
 
 # file to record appearing Fares. You can use similar instrumentation to record just about anything else of interest
 if recordFares:
@@ -299,6 +307,13 @@ for run in range(numDays):
       print(outputValues['on_duty_count'])
    else:
       print("No taxi duty data was recorded")
+
+   with open('taxi_duty_data.csv','w', newline='') as file:
+      writer = csv.writer(file)
+      writer.writerow(['Time (minutes)', 'Taxies on duty'])
+
+      for time, count in sorted(outputValues['on_duty_count'].items()):
+         writer.writerow([time, count])
 # reached the end of the loop. Next day (or exit)
 if fareFile is not None: # BUGFIX handle no open fare file to record ADR 21 October 2025
    fareFile.close()
