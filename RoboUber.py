@@ -292,7 +292,13 @@ for run in range(numDays):
                 curTime += 1
 
    roboUber.join() # wait 'til the simulation thread ends (BUGFIX 26 Nov 2024 ADR)
+   #Printing out the duty count during the simulation
    print("end of day: {0}".format(run))
+   if outputValues['on_duty_count']:
+      print("Taxi numbers on duty: ")
+      print(outputValues['on_duty_count'])
+   else:
+      print("No taxi duty data was recorded")
 # reached the end of the loop. Next day (or exit)
 if fareFile is not None: # BUGFIX handle no open fare file to record ADR 21 October 2025
    fareFile.close()
