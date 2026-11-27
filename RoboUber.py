@@ -14,6 +14,7 @@ import dispatcher
 import csv
 # the main parameters are in an editable file
 from ruparams import *
+import time as time_module
 
 # RoboUber itself will be run as a separate thread for performance, so that screen
 # redraws aren't interfering with model updates.
@@ -71,7 +72,8 @@ def runRoboUber(worldX,worldY,runTime,stop,junctions=None,streets=None,interpola
             svcArea.runWorld(ticks=1, outputs=outputValues, outlock=oLock)
             if threadTime != svcArea.simTime:
                threadTime += 1
-            time.sleep(0.01)   # change this value to speed up the simulation. Smaller times = faster runs
+            time_module.sleep(0.01)   # change this value to speed up the simulation. Smaller times = faster runs
+   # Record final financial results for Task 1a
    print("\nEnd of Day Financial Summary:")
    taxi_num = 1      
    for currentTaxi in taxis:
@@ -166,6 +168,7 @@ fareRect = pygame.Rect(round(3*meshSize[0]/8),
                        round(meshSize[1]/4))
 
 # you can run for more than a day if desired.
+all_duty_counts = []
 for run in range(numDays):
 
    # create a dict of things we want to record
@@ -213,7 +216,8 @@ for run in range(numDays):
                        if quitevent.key == pygame.K_y:
                           userExit.set()  # notify the roboUber thread that we are exiting
                           userConfirmExit.set() # then allow it to do so         (BUGFIX 26 Nov 2024 ADR)
-                          roboUber.join() # wait 'til the simulation thread ends (BUGFIX 26 Nov 2024 ADR)
+                          roboUber.join()
+                          all_duty_counts.append(outputValues['on_duty_count'].copy()) # wait 'til the simulation thread ends (BUGFIX 26 Nov 2024 ADR)
                           # if a fare file has been opened, close it (BUGFIX 26 August 2026 ADR)
                           if fareFile is not None:
                              fareFile.close()
@@ -299,7 +303,9 @@ for run in range(numDays):
                 # advance the time                           
                 curTime += 1
 
-   roboUber.join() # wait 'til the simulation thread ends (BUGFIX 26 Nov 2024 ADR)
+   roboUber.join()
+   all_duty_counts.append(outputValues['on_duty_count'].copy())
+    # wait 'til the simulation thread ends (BUGFIX 26 Nov 2024 ADR)
    #Printing out the duty count during the simulation
    print("end of day: {0}".format(run))
    if outputValues['on_duty_count']:
@@ -310,10 +316,10 @@ for run in range(numDays):
 
    with open('taxi_duty_data.csv','w', newline='') as file:
       writer = csv.writer(file)
-      writer.writerow(['Time (minutes)', 'Taxies on duty'])
-
-      for time, count in sorted(outputValues['on_duty_count'].items()):
-         writer.writerow([time, count])
+      writer.writerow(['Day','Time (minutes)', 'Taxis on duty'])
+      for day, daily_counts in enumerate(all_duty_counts, start=1):
+         for time, count in sorted(daily_counts.items()):
+            writer.writerow([day, time, count])
 # reached the end of the loop. Next day (or exit)
 if fareFile is not None: # BUGFIX handle no open fare file to record ADR 21 October 2025
    fareFile.close()
