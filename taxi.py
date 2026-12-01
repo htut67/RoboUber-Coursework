@@ -363,6 +363,39 @@ class Taxi:
           # if we are nowhere, there is only one sensible destination: our _onDutyPos
           if origin is None:
              return [self._onDutyPos]
+          if origin == destination:
+             return [origin]
+
+          distances = {origin:0}
+          previous = {}
+          frontier = [(0, origin)]
+
+          while frontier:
+             current_dist, current = heapq.heappop(frontier)
+             if current_dist > distances[current]:
+                continue
+             if current == destination:
+                break
+
+             for neighbour, connection in self._map.get(current, {}).items():
+                edge_cost = connection[1]
+                new_dist = current_dist + edge_cost
+
+
+                if neighbour not in distances or new_dist < distances [neighbour]:
+                   distances[neighbour] = new_dist
+                   previous[neighbour] = current
+                   heapq.heappush(frontier, (new_dist, neighbour))
+
+          if destination not in distances:
+             return[]
+
+          path = [destination]
+          while path[-1] != origin:
+             path.append(previous[path[-1]])
+          path.reverse()
+          return path
+                
           # the list of explored paths. Recursive invocations pass in explored as a parameter
           if 'explored' not in args:
              args['explored'] = {}
