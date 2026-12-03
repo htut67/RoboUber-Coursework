@@ -34,6 +34,7 @@ class Dispatcher:
           self._parent = parent
           # our incoming account
           self._revenue = 0
+          self._allocation_counts = {}
           # the list of taxis
           self._taxis = taxis
           if self._taxis is None:
@@ -228,33 +229,39 @@ class Dispatcher:
       # action. You should be able to do better than this. After balancing allocations, try to optimise which
       # fares are allocated to which taxi (or indeed to any taxi at all!)
       def _allocateFare(self, origin, destination, time):
-           # a very simple approach here gives taxis at most 5 ticks to respond, which can
-           # surely be improved upon.
-          if self._parent.simTime-time > 5:
-             allocatedTaxi = -1
-             winnerNode = None
-             fareNode = self._parent.getNode(origin[0],origin[1])
-             # this does the allocation. There are a LOT of conditions to check, namely:
-             # 1) that the fare is asking for transport from a valid location;
-             # 2) that the bidding taxi is in the dispatcher's list of taxis
-             # 3) that the taxi's location is 'on-grid': somewhere in the dispatcher's map
-             # 4) that at least one valid taxi has actually bid on the fare
-             if fareNode is not None:
-                for taxiIdx in self._fareBoard[origin][destination][time].bidders:
-                    if len(self._taxis) > taxiIdx:
-                       bidderLoc = self._taxis[taxiIdx].currentLocation
-                       bidderNode = self._parent.getNode(bidderLoc[0],bidderLoc[1])
-                       if bidderNode is not None:
-                          # ultimately the naive algorithm chosen is which taxi is the closest. This is patently unfair for several
-                          # reasons, but does produce *a* winner.
-                          if winnerNode is None or self._parent.distance2Node(bidderNode,fareNode) < self._parent.distance2Node(winnerNode,fareNode):
-                             allocatedTaxi = taxiIdx
-                             winnerNode = bidderNode
-                          else:
-                             # and after all that, we still have to check that somebody won, because any of the other reasons to invalidate
-                             # the auction may have occurred.
-                             if allocatedTaxi >= 0:
-                                # but if so, allocate the taxi.
-                                self._fareBoard[origin][destination][time].taxi = allocatedTaxi     
-                                self._parent.allocateFare(origin,self._taxis[allocatedTaxi])
+           fare = self._fareBoard[origin][destination][time]
+           bidders = set(fare.bidders)
+           if len(bidders) < 2 and self._parent.simTime - time <= 5:
+               return
+
+           fareNode = self._parent.getNode(origin[0], origin[1])
+           if fareNode is None:
+               return
+           bestTaxi = -1
+           bestScore = float("inf")
+           for taxiIdx in bidders:
+               if taxiIdx < 0 or taxiIdx >= len(self._taxis):
+                  continue
+               taxi = self._taxis[taxiIdx]
+               bidderLoc = taxi.currentLocation
+               bidderNode = self._parent.getNode(bidderLoc[0], bidderLoc[1])
+               if bidderNode is None:
+                   continue
+               travelTime = self._parent.travelTime(bidderNode, fareNode)
+               if travelTime < 0:
+                   continue
+
+               penalty = self._allocation_counts.get(taxiIdx, 0) * 2
+               score = travelTime + penalty
+               if score < bestScore:
+                   bestScore = score
+                   bestTaxi = taxiIdx
+           if bestTaxi >= 0:
+               fare.taxi = bestTaxi
+               self._allocation_counts[bestTaxi] = self._allocation_counts.get(bestTaxi, 0) + 1
+               self._parent.allocateFare(origin, self._taxis[bestTaxi])
+
+
+         
+
      
