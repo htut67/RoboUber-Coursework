@@ -35,6 +35,7 @@ class Dispatcher:
           # our incoming account
           self._revenue = 0
           self._allocation_counts = {}
+          self._fare_prices = []
           # the list of taxis
           self._taxis = taxis
           if self._taxis is None:
@@ -220,8 +221,12 @@ class Dispatcher:
                                                       self._parent.getNode(fare.destination[0],fare.destination[1]))
           # if the world is gridlocked, a flat fare applies.
           if timeToDestination < 0:
-             return 150
-          return (25+timeToDestination)/0.9
+              fareCost = 150
+          else:
+              fareCost = (25 + timeToDestination) / 0.9
+              fareCost = max(30,min(fareCost, 60))
+
+          return fareCost
 
       # TODO
       # this method decides which taxi to allocate to a given fare. The algorithm here is not a fair allocation
