@@ -18,6 +18,8 @@ class FareInfo:
           # taxi has bid for this fare. 
           self.bid = 0
           self.allocated = False
+          self.expected_return = None
+          self.bid_time = None
 
 
 ''' A Taxi is an agent that can move about the world it's in and collect fares. All taxis have a
@@ -76,6 +78,8 @@ class Taxi:
           self._passenger = None
           # the map is a dictionary of nodes indexed by (x,y) pair. Each entry is a dictionary of (x,y) nodes that indexes a 
           # direction and distance. such a structure allows rapid lookups of any node from any other.
+          self._expected_return = None
+          self._bid_time = None
           self._map = service_area
           if self._map is None:
               self._map = self._world.exportMap()
@@ -234,6 +238,15 @@ class Taxi:
               # doesn't need to be a particularly early or late decision amongst the things to do.
               elif fare[1].bid == 0:
                  if self._bidOnFare(fare[0][0],origin,fare[1].destination,fare[1].price):
+                    TimeToPickup = self._world.travelTime(
+                       self._loc, self._world.getNode(origin[0], origin[1])
+                       )
+                    TimeToDestination = self._world.travelTime(
+                       self._world.getNode(origin[0], origin[1]), 
+                       self._world.getNode(fare[1].destination[0], fare[1].destination[1])
+                    )
+                    fare[1].expected_return = (fare[1].price * 0.9) - TimeToPickup - TimeToDestination - 4.23
+                    fare[1].bid_time = self._world.simTime
                     self._world.transmitFareBid(origin, self)
                     fare[1].bid = 1
                  else:
@@ -339,9 +352,20 @@ class Taxi:
                  if fare[0][1] == args['origin'][0] and fare[0][2] == args['origin'][1]:
                     if fare[1].destination[0] == args['destination'][0] and fare[1].destination[1] == args['destination'][1]:
                        fare[1].allocated = True
+                       self._expected_return = fare[1].expected_return
+                       self._bid_time = fare[1].bid_time
+                       if self._bid_time is not None:
+                          allocation_delay = self._world.simTime - self._bid_time
+                          print("Taxi {0} - Allocation delay: {1} ticks".format(self.number, allocation_delay))
                        return
           # we just dropped off a fare and received payment, add it to the account
           elif msg == self.FARE_PAY:
+             if self._expected_return is not None:
+                actual_return = args['amount'] - (self._world.simTime - self._bid_time)
+                print("Taxi {0} - Expected Return: {1:.2f}, Actual return: {2:.2f}".format(self.number, self._expected_return, actual_return))
+                self._expected_return = None
+                self._bid_time = None
+             
              self._account += args['amount']
              return
           # a fare cancelled before being collected, remove it from the list
@@ -437,22 +461,26 @@ class Taxi:
       def _bidOnFare(self, time, origin, destination, price):
           NoCurrentPassengers = self._passenger is None
           NoAllocatedFares = len([fare for fare in self._availableFares.values() if fare.allocated]) == 0
-          TimeToOrigin = self._world.travelTime(self._loc, self._world.getNode(origin[0], origin[1]))
+          NotCurrentlyBooked = NoCurrentPassengers and NoAllocatedFares
+
+          TimeToOrigin =  self._world.travelTime(self._loc, self._world.getNode(origin[0], origin[1]))
           TimeToDestination = self._world.travelTime(self._world.getNode(origin[0], origin[1]),
                                                      self._world.getNode(destination[0], destination[1]))
-          FiniteTimeToOrigin = TimeToOrigin > 0
-          FiniteTimeToDestination = TimeToDestination > 0
+          if TimeToOrigin < 0 or TimeToDestination < 0:
+             return False
+          
           CanAffordToDrive = self._account > TimeToOrigin
-          FairPriceToDestination = price > TimeToDestination
-          PriceBetterThanCost = FairPriceToDestination and FiniteTimeToDestination
-          FareExpiryInFuture = self._maxFareWait > self._world.simTime-time
-          EnoughTimeToReachFare = self._maxFareWait-self._world.simTime+time > TimeToOrigin
-          SufficientDrivingTime = FiniteTimeToOrigin and EnoughTimeToReachFare 
-          WillArriveOnTime = FareExpiryInFuture and SufficientDrivingTime
-          NotCurrentlyBooked = NoCurrentPassengers and NoAllocatedFares
-          CloseEnough = CanAffordToDrive and WillArriveOnTime
-          Worthwhile = PriceBetterThanCost and NotCurrentlyBooked 
-          Bid = CloseEnough and Worthwhile
+          FareStillValid = self._maxFareWait > self._world.simTime - time
+          EnoughTimeToArrive = (
+             self._maxFareWait - self._world.simTime + time > TimeToOrigin
+          )
+          ExpectedReturn = (price * 0.9) - TimeToOrigin - TimeToDestination - 4.23
+          IsProfitable = ExpectedReturn > 0
+  
+          
+          Bid = ( 
+             CanAffordToDrive and FareStillValid and EnoughTimeToArrive and NotCurrentlyBooked and IsProfitable
+          )
           return Bid
 
       # TODO (optional) improve on the abandon logic. Almost anything could be done here: interrogating the Nodes,
