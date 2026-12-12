@@ -1,12 +1,12 @@
 import math
 import numpy
 import heapq
-
+from fare_classifier import FareClassifier
 # a data container for all pertinent information related to fares. (Should we
 # add an underway flag and require taxis to acknowledge collection to the dispatcher?)
 class FareEntry:
 
-      def __init__(self, origin, dest, time, price=0, taxiIndex=-1):
+      def __init__(self, origin, dest, time, price=0, taxiIndex=-1, maxPrice=None):
 
           self.origin = origin
           self.destination = dest
@@ -16,6 +16,7 @@ class FareEntry:
           self.taxi = taxiIndex
           # a list of indices of taxis that have bid on the fare.
           self.bidders = []
+          self.maxPrice = maxPrice
 
 '''
 A Dispatcher is a static agent whose job is to allocate fares amongst available taxis. Like the taxis, all
@@ -32,6 +33,7 @@ class Dispatcher:
       def __init__(self, parent, taxis=None, serviceMap=None):
 
           self._parent = parent
+          self._fareClassifier = FareClassifier()
           # our incoming account
           self._revenue = 0
           self._allocation_counts = {}
@@ -101,11 +103,18 @@ class Dispatcher:
       def handover(self, newDispatcher):
           world = self._parent # sending the world makes sure we are operating in the same environment
           # DEBUGME we hope this is the right way of expanding a comprehension to unroll a dictionary
-          compressedFareBoard = ((o[0], d[0], t[0], t[1]) for t in k for k in d[1].items() for d in j for j in o[1].items() for o in i for i in self.fareboard.items())
+          compressedFareBoard = (
+              (origin[0], destination[0], fare_id, fare)
+              for origin, destinations in self.fareboard.items()
+              for destination, fares in destinations.items()
+              for fare_id, fare in fares.items()
+          )
           for f in compressedFareBoard:
-              if not newDispatcher.receiveHandover(self._parent, f[0], f[1], f[2], f[3].taxi, f[3].price):
-                 return False # handover failed if the new Dispatcher didn't know the parent world
-          return True 
+              if not newDispatcher.receiveHandover(
+                  self._parent, f[0], f[1], f[2], f[3].price
+              ):
+                  return False
+          return True
 
       # any legacy fares or taxis from a previous dispatcher can be imported here - future functionality,
       # for the most part
@@ -128,10 +137,10 @@ class Dispatcher:
 
 
       # fares will call this when they appear to signal a request for service.
-      def newFare(self, parent, origin, destination, time):
+      def newFare(self, parent, origin, destination, time, maxPrice=None):
           # only add new fares coming from the same world
           if parent == self._parent:
-             fare = FareEntry(origin,destination,time)
+             fare = FareEntry(origin,destination,time, maxPrice=maxPrice)
              if origin in self._fareBoard:               
                 if destination not in self._fareBoard[origin]:
                    self._fareBoard[origin][destination] = {}
@@ -217,14 +226,22 @@ class Dispatcher:
       '''
       # TODO - improve costing
       def _costFare(self, fare):
-          timeToDestination = self._parent.travelTime(self._parent.getNode(fare.origin[0],fare.origin[1]),
-                                                      self._parent.getNode(fare.destination[0],fare.destination[1]))
-          # if the world is gridlocked, a flat fare applies.
-          if timeToDestination < 0:
-              fareCost = 150
-          else:
-              fareCost = (25 + timeToDestination) / 0.9
-              fareCost = max(30,min(fareCost, 60))
+          origin = [fare.origin[0], fare.origin[1]]
+          destination = [fare.destination[0], fare.destination[1]]
+          predictedType = self._fareClassifier.predict(origin + destination)
+          priceLimit = self._fareClassifier.suggested_price(predictedType)
+          originNode = self._parent.getNode(fare.origin[0], fare.origin[1])
+          destinationNode = self._parent.getNode(fare.destination[0], fare.destination[1])
+          TimeToDestination = self._parent.travelTime(originNode, destinationNode)
+
+          if TimeToDestination < 0:
+              return 150
+
+          fareCost = (25 + TimeToDestination) / 0.9
+          fareCost = min(fareCost, priceLimit)
+          fareCost = min(fareCost, 10 * TimeToDestination)
+          if fare.maxPrice is not None:
+              fareCost = min(fareCost, fare.maxPrice)
 
           return fareCost
 

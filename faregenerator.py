@@ -560,9 +560,9 @@ class RandomParamGenerator(FareParamGenerator):
 
 class FlatParamGenerator(FareParamGenerator):
 
-      def __init__(world, origin, destination=None, **distparams): #wait=None, cost=None):
+      def __init__(self, world, origin, destination=None, **distparams): #wait=None, cost=None):
 
-          super().__init__(self, world=world, origin=origin, destination=destination, **distparams)
+          super().__init__(world=world, origin=origin, destination=destination, **distparams)
           ''' the **distparams dictionary should (or can) contain:
               1) a fixed upper cost (['costparams'])
               2) a flat wait time (['waitparams'])

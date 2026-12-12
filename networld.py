@@ -441,7 +441,7 @@ class NetWorld:
               if fare.taxi is not None:
                  self._dispatcher.receiveHandover(self, fare.origin, fare.destination, fare.callTime, fare.taxi, fare.price)
               else:
-                 self._dispatcher.newFare(self, fare.origin, fare.destination, fare.callTime)
+                 self._dispatcher.newFare(self, fare.origin, fare.destination, fare.callTime, fare._maxPrice)
 
       #----------------------------------------------------------------------------------------------------------------
 
@@ -546,7 +546,7 @@ class NetWorld:
           # be notified of any pending Fares that it ought to dispatch, assuming they've not abandoned the attempt.
           # Dispatchers get no idea of how long a fare will wait! 
           if self._dispatcher is not None:
-             self._dispatcher.newFare(self, fare.origin, fare.destination, fare.calltime)
+             self._dispatcher.newFare(self, fare.origin, fare.destination, fare.calltime, fare._maxPrice)
           self._fareQ[fare.origin] = fare
           return
 
