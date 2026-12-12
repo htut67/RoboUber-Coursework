@@ -462,10 +462,15 @@ class Taxi:
           NoCurrentPassengers = self._passenger is None
           NoAllocatedFares = len([fare for fare in self._availableFares.values() if fare.allocated]) == 0
           NotCurrentlyBooked = NoCurrentPassengers and NoAllocatedFares
+          TaxiPosition = self._loc.index if self._loc is not None else self._onDutyPos
+          PickupPath = self._planPath(TaxiPosition, origin)
+          DestinationPath = self._planPath(origin, destination)
+          if not PickupPath or not DestinationPath:
+             return False
 
-          TimeToOrigin =  self._world.travelTime(self._loc, self._world.getNode(origin[0], origin[1]))
-          TimeToDestination = self._world.travelTime(self._world.getNode(origin[0], origin[1]),
-                                                     self._world.getNode(destination[0], destination[1]))
+          TimeToOrigin =  sum(self._map[a][b][1] for a, b in zip(PickupPath, PickupPath[1:]))
+
+          TimeToDestination = sum(self._map[a][b][1] for a, b in zip(DestinationPath, DestinationPath[1:]))
           if TimeToOrigin < 0 or TimeToDestination < 0:
              return False
           
